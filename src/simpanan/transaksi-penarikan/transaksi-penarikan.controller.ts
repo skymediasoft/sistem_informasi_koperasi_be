@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtPayloadDto } from '../../auth/dto/jwt-payload.dto';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { CloseTransaksiPenarikanDto } from '../dto/close-transaksi-penarikan.dto';
 import { GetSaldoPenarikanDto } from '../dto/get-saldo-penarikan.dto';
+import { GetSaldoPenarikanResignDto } from '../dto/get-saldo-penarikan-resign.dto';
 import { SubmitTransaksiPenarikanDto } from '../dto/submit-transaksi-penarikan.dto';
 import { SubmitTransaksiPenarikanResignDto } from '../dto/submit-transaksi-penarikan-resign.dto';
 import { ViewTransaksiPenarikanDto } from '../dto/view-transaksi-penarikan.dto';
@@ -47,9 +48,15 @@ export class TransaksiPenarikanController {
     return this.transaksiPenarikanService.ViewTransaksiSimpananPenarikanResign(dto);
   }
 
+  @Get('resignations/balance')
+  @UseGuards(JwtAuthGuard)
+  GetSaldoSimpananPenarikanResign(@Query() dto: GetSaldoPenarikanResignDto) {
+    return this.transaksiPenarikanService.GetSaldoSimpananPenarikanResign(dto);
+  }
+
   @Get('resignations/:withdrawalId')
   GetTransaksiSimpananPenarikanResign(
-    @Param('withdrawalId') idPengambilan: string,
+    @Param('withdrawalId', ParseIntPipe) idPengambilan: number,
   ) {
     return this.transaksiPenarikanService.GetTransaksiSimpananPenarikanResign(
       idPengambilan,
@@ -57,7 +64,7 @@ export class TransaksiPenarikanController {
   }
 
   @Get(':withdrawalId')
-  GetTransaksiSimpananPenarikan(@Param('withdrawalId') idPengambilan: string) {
+  GetTransaksiSimpananPenarikan(@Param('withdrawalId', ParseIntPipe) idPengambilan: number) {
     return this.transaksiPenarikanService.GetTransaksiSimpananPenarikan(idPengambilan);
   }
 

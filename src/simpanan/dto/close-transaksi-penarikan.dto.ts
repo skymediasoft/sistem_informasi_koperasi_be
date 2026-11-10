@@ -1,4 +1,4 @@
-import { IsString, IsDate, IsNumber, IsNotEmpty } from 'class-validator';
+import { IsString, IsDate, IsNumber, IsNotEmpty, MaxLength } from 'class-validator';
 
 export class CloseTransaksiPenarikanDto {
     @IsNumber()
@@ -11,5 +11,6 @@ export class CloseTransaksiPenarikanDto {
 
     @IsString()
     @IsNotEmpty()
+    @MaxLength(10) // p_NoRef VARCHAR(10) in sp_Transaksi_Penarikan_Simpanan_Close_Transaksi
     NoRef: string;
 }

@@ -4,11 +4,14 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -39,18 +42,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = exception.message;
         error = exception.name;
       }
-    } else if (exception instanceof Error) {
-      message = exception.message;
-      error = exception.name;
-    } else if (Array.isArray(exception) && exception.length > 0 && this.isValidationError(exception[0])) {
-      statusCode = HttpStatus.BAD_REQUEST;
-      error = 'Bad Request';
-      message = 'Validation failed';
-      details = exception.map((err) => ({
-        field: err.property,
-        constraints: err.constraints,
-        children: err.children?.length ? this.formatValidationErrors(err.children) : undefined,
-      }));
+    } else {
+      this.logger.error(`${request.method} ${path}`, exception instanceof Error ? exception.stack : String(exception));
     }
 
     response.status(statusCode).json({
@@ -62,24 +55,5 @@ export class HttpExceptionFilter implements ExceptionFilter {
       path,
       ...(details !== undefined && { details }),
     });
-  }
-
-  private formatValidationErrors(errors: unknown[]): Record<string, unknown>[] {
-    return errors.map((err: unknown) => {
-      const e = err as Record<string, unknown>;
-      return {
-        field: e.property,
-        constraints: e.constraints,
-        children: Array.isArray(e.children) && e.children.length
-          ? this.formatValidationErrors(e.children as unknown[])
-          : undefined,
-      };
-    });
-  }
-
-  private isValidationError(obj: unknown): obj is Record<string, unknown> {
-    if (!obj || typeof obj !== 'object') return false;
-    const e = obj as Record<string, unknown>;
-    return typeof e.property === 'string' && (e.constraints === undefined || typeof e.constraints === 'object');
   }
 }

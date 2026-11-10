@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { SettingSimpananService } from './setting-simpanan/setting-simpanan.service';
 import { TransaksiPayrollService } from './transaksi-payroll/transaksi-payroll.service';
 import { TransaksiPenarikanService } from './transaksi-penarikan/transaksi-penarikan.service';
@@ -45,7 +45,7 @@ describe('message-returning submits use callWithMessage', () => {
     const db = mockDb();
     db.query.mockResolvedValue([[{ Saldo: 5 }]]);
     const svc = new TransaksiPenarikanService(db as any);
-    await expect(svc.SubmitTransaksiSimpananPenarikan({ Jumlah: 10 } as any, 'u')).rejects.toThrow('Saldo tidak mencukupi.');
+    await expect(svc.SubmitTransaksiSimpananPenarikan({ Jumlah: 10 } as any, 'u')).rejects.toThrow(new BadRequestException('Saldo tidak mencukupi.'));
     expect(db.callWithMessage).not.toHaveBeenCalled();
   });
 
@@ -84,6 +84,29 @@ describe('message-returning submits use callWithMessage', () => {
       JenisSimpanan: 'SIMPANAN POKOK',
       Saldo: 0,
     });
+  });
+
+  it('penarikan resign: balance CALL + 404, submit/close via callWithMessage + D3', async () => {
+    const db = mockDb();
+    const svc = new TransaksiPenarikanService(db as any);
+    db.query.mockResolvedValue([[{ NoAnggota: '2026-0001', Nama: 'Budi', StatusTransaksi: 'OK', SimpananSukarela: '30', TotalSaldo: '30' }]]);
+    expect(await svc.GetSaldoSimpananPenarikanResign({ NoEmployee: 'E1' })).toMatchObject({ StatusTransaksi: 'OK', SimpananSukarela: 30 });
+    expect(db.query).toHaveBeenCalledWith('CALL sp_Transaksi_Penarikan_Simpanan_Resign_Get_Saldo(?);', ['E1']);
+    db.query.mockResolvedValue([[{ NoAnggota: 'INVALID', Nama: 'INVALID' }]]);
+    await expect(svc.GetSaldoSimpananPenarikanResign({ NoEmployee: 'X' })).rejects.toThrow(NotFoundException);
+
+    const d = new Date();
+    db.callWithMessage.mockResolvedValue('Error 45000: saldo kurang');
+    await expect(
+      svc.SubmitTransaksiSimpananPenarikanResign({ IDPengambilan: 0, Tanggal: d, NoAnggota: "QA'1", SimpananPokok: 1, SimpananWajib: 2, SimpananSukarela: 3 }, 'u'),
+    ).rejects.toThrow(BadRequestException);
+    expect(db.callWithMessage).toHaveBeenCalledWith(
+      'CALL sp_Transaksi_Penarikan_Simpanan_Resign_Submit(?, ?, ?, ?, ?, ?, ?, @p_Message);',
+      [0, d, "QA'1", 1, 2, 3, 'u'],
+    );
+    await expect(svc.CloseTransaksiSimpananPenarikanResign({ IDPengambilan: 9, TanggalTransfer: d, NoRef: 'R1' })).rejects.toThrow(BadRequestException);
+    expect(db.callWithMessage).toHaveBeenLastCalledWith('CALL sp_Transaksi_Penarikan_Simpanan_Resign_Close_Transaksi(?, ?, ?, @p_Message);', [9, d, 'R1']);
+    expect(db.query).toHaveBeenCalledTimes(2); // no raw SQL pre-check before the submit
   });
 
   it('tunai submit still returns nothing', async () => {

@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { IsNumber, IsString, IsDate, IsNotEmpty } from 'class-validator';
 
 export class SubmitTransaksiPenarikanResignDto {
@@ -9,6 +10,7 @@ export class SubmitTransaksiPenarikanResignDto {
     @IsNotEmpty()
     Tanggal: Date;
 
+    @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
     @IsString()
     @IsNotEmpty()
     NoAnggota: string;

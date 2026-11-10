@@ -20,6 +20,8 @@ describe('TransaksiPenarikanController GET /withdrawals/balance', () => {
   const service = {
     GetSaldoSimpananPenarikan: vi.fn(),
     GetTransaksiSimpananPenarikan: vi.fn(),
+    GetSaldoSimpananPenarikanResign: vi.fn(),
+    GetTransaksiSimpananPenarikanResign: vi.fn(),
   };
   const http = () => request(app.getHttpServer());
 
@@ -85,5 +87,13 @@ describe('TransaksiPenarikanController GET /withdrawals/balance', () => {
   ])('400 for %s', async (_name, query) => {
     await http().get('/withdrawals/balance').set('Authorization', 'Bearer x').query(query).expect(400);
     expect(service.GetSaldoSimpananPenarikan).not.toHaveBeenCalled();
+  });
+
+  it('resign balance: guarded, needs only NoEmployee (trimmed); non-numeric id -> 400', async () => {
+    await http().get('/withdrawals/resignations/balance').query({ NoEmployee: 'E1' }).expect(403);
+    await http().get('/withdrawals/resignations/balance').set('Authorization', 'Bearer x').query({ NoEmployee: ' E1 ' }).expect(200);
+    expect(service.GetSaldoSimpananPenarikanResign).toHaveBeenCalledWith({ NoEmployee: 'E1' });
+    await http().get('/withdrawals/resignations/abc').expect(400);
+    expect(service.GetTransaksiSimpananPenarikanResign).not.toHaveBeenCalled();
   });
 });
